@@ -386,7 +386,7 @@ import { wechatBridge } from './lib/wechat-bridge'
 /** 已知编辑器应用名称白名单（macOS） */
 const KNOWN_EDITORS = [
   'Visual Studio Code', 'Cursor', 'Sublime Text', 'Windsurf',
-  'Zed', 'CotEditor', 'IntelliJ IDEA', 'Xcode', 'TextEdit',
+  'Zed', 'CotEditor', 'IntelliJ IDEA', 'Xcode', 'TextEdit', 'Terminal',
 ]
 
 /**
@@ -1234,7 +1234,9 @@ export function registerIpcHandlers(): void {
       if (process.platform === 'darwin') {
         const { spawnSync } = await import('node:child_process')
         if (appName) {
-          if (!KNOWN_EDITORS.includes(appName)) {
+          const { existsSync } = await import('node:fs')
+          const isAppPath = appName.endsWith('.app') && appName.includes('/') && existsSync(appName)
+          if (!KNOWN_EDITORS.includes(appName) && !isAppPath) {
             console.warn('[IPC] shell:system-open-file 拒绝未知应用:', appName)
             return
           }

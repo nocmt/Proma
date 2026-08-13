@@ -333,6 +333,12 @@ export interface AppSettings {
   longTextPasteAsAttachmentEnabled?: boolean
   /** 输入框是否渲染 Markdown 富文本格式（默认 false，关闭后为纯文本模式，仍保留 Mention 引用） */
   richTextRenderingEnabled?: boolean
+  /** 打开文本文件预览时是否直接进入编辑模式（默认 false） */
+  alwaysEditTextPreview?: boolean
+  /** 用户自定义文件打开应用列表 */
+  fileOpenApps?: FileOpenAppEntry[]
+  /** 是否显示 Nowledge Mem 配置详情（默认 false） */
+  nowledgeMemEnabled?: boolean
   /** Markdown 预览字号档位（默认 'medium'，对应 15px） */
   markdownFontSize?: MarkdownFontSize
   /** 上次是否在 Scratch Pad 页（用于重启恢复） */
@@ -367,6 +373,13 @@ export interface AppSettings {
   mainWindowState?: MainWindowState
   /** 独立任务/日程窗口状态（大小、位置、是否最大化） */
   planningWindowState?: MainWindowState
+}
+
+export interface FileOpenAppEntry {
+  id: string
+  name: string
+  path: string
+  iconDataUrl: string
 }
 
 /** 当前发布的 Onboarding 内容版本。提升该值可让所有用户重新完成新版引导。 */

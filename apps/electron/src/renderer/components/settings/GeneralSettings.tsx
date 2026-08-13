@@ -42,10 +42,12 @@ import {
   richTextRenderingEnabledAtom,
   stickyUserMessageEnabledAtom,
   sessionHoverPreviewEnabledAtom,
+  alwaysEditTextPreviewAtom,
   updateLongTextPasteAsAttachmentEnabled,
   updateRichTextRenderingEnabled,
   updateStickyUserMessageEnabled,
   updateSessionHoverPreviewEnabled,
+  updateAlwaysEditTextPreview,
 } from '@/atoms/ui-preferences'
 import { cn } from '@/lib/utils'
 import { detectIsMac } from '@/lib/platform'
@@ -71,6 +73,7 @@ export function GeneralSettings(): React.ReactElement {
   const [longTextPasteAsAttachmentEnabled, setLongTextPasteAsAttachmentEnabled] = useAtom(longTextPasteAsAttachmentEnabledAtom)
   const [richTextRenderingEnabled, setRichTextRenderingEnabled] = useAtom(richTextRenderingEnabledAtom)
   const [sessionHoverPreviewEnabled, setSessionHoverPreviewEnabled] = useAtom(sessionHoverPreviewEnabledAtom)
+  const [alwaysEditTextPreview, setAlwaysEditTextPreview] = useAtom(alwaysEditTextPreviewAtom)
   const [isEditingName, setIsEditingName] = React.useState(false)
   const [nameInput, setNameInput] = React.useState(userProfile.userName)
   const [showEmojiPicker, setShowEmojiPicker] = React.useState(false)
@@ -392,6 +395,15 @@ export function GeneralSettings(): React.ReactElement {
             onCheckedChange={(checked) => {
               setSessionHoverPreviewEnabled(checked)
               updateSessionHoverPreviewEnabled(checked)
+            }}
+          />
+          <SettingsToggle
+            label="始终编辑文本预览"
+            description="打开文本文件预览时直接进入编辑状态；图片、视频和 SVG 仍保持预览模式"
+            checked={alwaysEditTextPreview}
+            onCheckedChange={(checked) => {
+              setAlwaysEditTextPreview(checked)
+              void updateAlwaysEditTextPreview(checked)
             }}
           />
           {isMac && (

@@ -5,10 +5,11 @@
  * 存储在 ~/.proma/settings.json
  */
 
-import { readFileSync, writeFileSync, existsSync } from 'node:fs'
+import { readFileSync, existsSync } from 'node:fs'
 import { getSettingsPath } from './config-paths'
 import { DEFAULT_INTERFACE_VARIANT, DEFAULT_THEME_MODE } from '../../types'
 import type { AgentIslandSettings, AppSettings } from '../../types'
+import { writeJsonFileAtomic } from './safe-file'
 
 function sanitizeAgentIslandSettings(input: unknown): AgentIslandSettings | undefined {
   if (!input || typeof input !== 'object') return undefined
@@ -33,6 +34,8 @@ export function getSettings(): AppSettings {
       notificationsEnabled: true,
       longTextPasteAsAttachmentEnabled: false,
       richTextRenderingEnabled: false,
+      alwaysEditTextPreview: false,
+      nowledgeMemEnabled: false,
       feishuSessionMirror: { mode: 'off' },
       visionRelay: { enabled: false },
       builtinMcpDisabledIds: [],
@@ -65,6 +68,8 @@ export function getSettings(): AppSettings {
       notificationsEnabled: data.notificationsEnabled ?? true,
       longTextPasteAsAttachmentEnabled: data.longTextPasteAsAttachmentEnabled ?? false,
       richTextRenderingEnabled: data.richTextRenderingEnabled ?? false,
+      alwaysEditTextPreview: data.alwaysEditTextPreview ?? false,
+      nowledgeMemEnabled: data.nowledgeMemEnabled ?? false,
       feishuSessionMirror: data.feishuSessionMirror ?? { mode: 'off' },
       visionRelay: data.visionRelay ?? { enabled: false },
       builtinMcpDisabledIds: settings.builtinMcpDisabledIds ?? [],
@@ -85,6 +90,8 @@ export function getSettings(): AppSettings {
       notificationsEnabled: true,
       longTextPasteAsAttachmentEnabled: false,
       richTextRenderingEnabled: false,
+      alwaysEditTextPreview: false,
+      nowledgeMemEnabled: false,
       feishuSessionMirror: { mode: 'off' },
       visionRelay: { enabled: false },
       builtinMcpDisabledIds: [],
@@ -113,7 +120,7 @@ export function updateSettings(updates: Partial<AppSettings>): AppSettings {
   const filePath = getSettingsPath()
 
   try {
-    writeFileSync(filePath, JSON.stringify(updated, null, 2), 'utf-8')
+    writeJsonFileAtomic(filePath, updated)
     console.log('[设置] 已更新 keys:', Object.keys(updates).join(', '))
   } catch (error) {
     console.error('[设置] 写入失败:', error)

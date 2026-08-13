@@ -8,6 +8,7 @@
 import * as React from 'react'
 import { ChevronRight, Code2, Copy, Check, Eye, List, Pencil, RefreshCw, Save, WrapText, X } from 'lucide-react'
 import { useAtom, useAtomValue, useSetAtom } from 'jotai'
+import { alwaysEditTextPreviewAtom } from '@/atoms/ui-preferences'
 import DOMPurify from 'dompurify'
 import { File as PierreFile } from '@pierre/diffs/react'
 import { toast } from 'sonner'
@@ -39,6 +40,7 @@ import { Tooltip, TooltipContent, TooltipTrigger } from '@/components/ui/tooltip
 import { PIERRE_FILE_CSS } from '@/components/agent/tool-result-renderers/pierre-styles'
 import { SelectionActionPopover } from '@/components/selection/SelectionActionPopover'
 import { SELECTION_ACTION_POPOVER_SELECTOR } from '@/lib/quoted-selection'
+import { isEditableTextPreviewPath } from '@/lib/editable-text-file'
 import { copyTextToClipboard } from '@/lib/clipboard'
 import {
   clearMarkdownEditorStateForSession,
@@ -57,7 +59,6 @@ import {
 
 const MD_EXTS = new Set(['.md', '.markdown'])
 const HTML_EXTS = new Set(['.html', '.htm'])
-const PLAIN_TEXT_EDIT_EXTS = new Set(['.txt', '.text', '.log'])
 const PDF_EXTS = new Set(['.pdf'])
 const DOCX_EXTS = new Set(['.docx'])
 const OFFICE_PREVIEW_EXTS = new Set(['.xlsx', '.pptx'])
@@ -263,8 +264,8 @@ export function DiffTabContent({ filePath, dirPath, sessionId, gitRoot, previewO
   const ext = getExtension(filePath)
   const isMarkdown = previewOnly && MD_EXTS.has(ext)
   const isHtml = previewOnly && HTML_EXTS.has(ext)
-  const isPlainTextEditable = previewOnly && PLAIN_TEXT_EDIT_EXTS.has(ext)
-  const isEditableText = isMarkdown || isPlainTextEditable
+  const isPlainTextEditable = previewOnly && isEditableTextPreviewPath(filePath) && !IMAGE_EXTS.has(ext)
+  const isEditableText = !readOnly && (isMarkdown || isPlainTextEditable)
   const isPdf = previewOnly && PDF_EXTS.has(ext)
   const isDocx = previewOnly && DOCX_EXTS.has(ext)
   const isOfficePreview = previewOnly && OFFICE_PREVIEW_EXTS.has(ext)
@@ -1154,6 +1155,18 @@ export function DiffTabContent({ filePath, dirPath, sessionId, gitRoot, previewO
     setMarkdownDraft(draft)
     setMarkdownEditing(true)
   }, [isEditableText, markdownEditorCacheKey, newContent, persistMarkdownEditorViewState, readOnly, sessionId])
+
+  const alwaysEditTextPreview = useAtomValue(alwaysEditTextPreviewAtom)
+  const autoEditIdentityRef = React.useRef<string | null>(null)
+  React.useEffect(() => {
+    if (autoEditIdentityRef.current !== `${sessionId}:${filePath}`) autoEditIdentityRef.current = null
+  }, [filePath, sessionId])
+  React.useEffect(() => {
+    const identity = `${sessionId}:${filePath}`
+    if (!alwaysEditTextPreview || loading || !isEditableText || markdownEditing || autoEditIdentityRef.current === identity) return
+    autoEditIdentityRef.current = identity
+    startMarkdownEdit()
+  }, [alwaysEditTextPreview, filePath, isEditableText, loading, markdownEditing, sessionId, startMarkdownEdit])
 
   // ref 形式的 persist：避免 callback / effect 因 refreshVersion 频繁变化而重建
   const persistRef = React.useRef<(draft: string, fp: string, fa: typeof fileAccess, cacheKey: string) => Promise<boolean>>(async () => false)

@@ -34,6 +34,7 @@ function WebSearchSettings(): React.ReactElement {
   const [loading, setLoading] = React.useState(true)
   const [testing, setTesting] = React.useState(false)
   const [testResult, setTestResult] = React.useState<{ success: boolean; message: string } | null>(null)
+  const [detailsOpen, setDetailsOpen] = React.useState(false)
   const setChatTools = useSetAtom(chatToolsAtom)
 
   // 已保存的 API Key（用于判断是否有变更）
@@ -52,6 +53,9 @@ function WebSearchSettings(): React.ReactElement {
       if (credentials.apiKey) {
         setApiKey(credentials.apiKey)
         savedApiKeyRef.current = credentials.apiKey
+        setDetailsOpen(false)
+      } else {
+        setDetailsOpen(true)
       }
     }).catch((err: unknown) => {
       console.error('[联网搜索设置] 加载失败:', err)
@@ -125,7 +129,7 @@ function WebSearchSettings(): React.ReactElement {
         />
       }
     >
-      <SettingsCard divided={false}>
+      {(!apiKey.trim() || detailsOpen) && <SettingsCard divided={false}>
         <div className="space-y-4 p-4">
           {/* 引导说明 */}
           <div className="rounded-lg bg-muted/50 p-3 space-y-2 text-sm text-muted-foreground">
@@ -189,7 +193,8 @@ function WebSearchSettings(): React.ReactElement {
             </div>
           )}
         </div>
-      </SettingsCard>
+      </SettingsCard>}
+      {apiKey.trim() && <button type="button" className="text-xs text-muted-foreground hover:text-foreground" onClick={() => setDetailsOpen((value) => !value)}>{detailsOpen ? '收起配置' : '展开配置'}</button>}
     </SettingsSection>
   )
 }
@@ -204,6 +209,7 @@ function NanoBananaSettings(): React.ReactElement {
   const [loading, setLoading] = React.useState(true)
   const [testing, setTesting] = React.useState(false)
   const [testResult, setTestResult] = React.useState<{ success: boolean; message: string } | null>(null)
+  const [detailsOpen, setDetailsOpen] = React.useState(false)
   const setChatTools = useSetAtom(chatToolsAtom)
 
   const savedCredentialsRef = React.useRef({ apiKey: '', baseUrl: '', model: '' })
@@ -216,6 +222,8 @@ function NanoBananaSettings(): React.ReactElement {
       const tool = tools.find((t) => t.meta.id === 'nano-banana')
       if (tool) setEnabled(tool.enabled)
       if (credentials.apiKey) setApiKey(credentials.apiKey)
+      if (credentials.apiKey) setDetailsOpen(false)
+      else setDetailsOpen(true)
       if (credentials.baseUrl) setBaseUrl(credentials.baseUrl)
       if (credentials.model) setModel(credentials.model)
       savedCredentialsRef.current = {
@@ -296,7 +304,7 @@ function NanoBananaSettings(): React.ReactElement {
         />
       }
     >
-      <SettingsCard divided={false}>
+      {(!apiKey.trim() || detailsOpen) && <SettingsCard divided={false}>
         <div className="space-y-4 p-4">
           {/* 引导说明 */}
           <div className="rounded-lg bg-muted/50 p-3 space-y-2 text-sm text-muted-foreground">
@@ -384,7 +392,8 @@ function NanoBananaSettings(): React.ReactElement {
             </div>
           )}
         </div>
-      </SettingsCard>
+      </SettingsCard>}
+      {apiKey.trim() && <button type="button" className="text-xs text-muted-foreground hover:text-foreground" onClick={() => setDetailsOpen((value) => !value)}>{detailsOpen ? '收起配置' : '展开配置'}</button>}
     </SettingsSection>
   )
 }
