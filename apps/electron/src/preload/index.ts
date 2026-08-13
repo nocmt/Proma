@@ -215,6 +215,12 @@ export interface ElectronAPI {
   listWorktrees: (repoPath: string, sessionId: string) => Promise<import('@proma/shared').WorktreeInfo[]>
   /** 获取 Worktree 相对于基准分支的全量变更 */
   getWorktreeChanges: (worktreePath: string, baseBranch: string, sessionId: string) => Promise<import('@proma/shared').UnstagedChangesResult>
+  getGitManagementStatus: (repoPath: string) => Promise<import('@proma/shared').GitManagementStatus>
+  stageGitFiles: (input: import('@proma/shared').GitManagementInput) => Promise<import('@proma/shared').GitCommandResult>
+  unstageGitFiles: (input: import('@proma/shared').GitManagementInput) => Promise<import('@proma/shared').GitCommandResult>
+  commitGit: (input: import('@proma/shared').GitCommitInput) => Promise<import('@proma/shared').GitCommandResult>
+  pushGit: (input: import('@proma/shared').GitManagementInput) => Promise<import('@proma/shared').GitCommandResult>
+  generateGitCommitMessage: (input: import('@proma/shared').GitCommitMessageInput) => Promise<import('@proma/shared').GitCommandResult>
   /** 在独立窗口打开当前文件预览 */
   openDetachedPreview: (input: DetachedPreviewWindowInput) => Promise<string | null>
   /** 获取独立预览窗口数据 */
@@ -1287,6 +1293,13 @@ const electronAPI: ElectronAPI = {
   getWorktreeChanges: (worktreePath: string, baseBranch: string, sessionId: string) => {
     return ipcRenderer.invoke(IPC_CHANNELS.GET_WORKTREE_CHANGES, worktreePath, baseBranch, sessionId)
   },
+
+  getGitManagementStatus: (repoPath: string) => ipcRenderer.invoke(IPC_CHANNELS.GET_MANAGEMENT_STATUS, repoPath),
+  stageGitFiles: (input: import('@proma/shared').GitManagementInput) => ipcRenderer.invoke(IPC_CHANNELS.STAGE_FILES, input),
+  unstageGitFiles: (input: import('@proma/shared').GitManagementInput) => ipcRenderer.invoke(IPC_CHANNELS.UNSTAGE_FILES, input),
+  commitGit: (input: import('@proma/shared').GitCommitInput) => ipcRenderer.invoke(IPC_CHANNELS.COMMIT, input),
+  pushGit: (input: import('@proma/shared').GitManagementInput) => ipcRenderer.invoke(IPC_CHANNELS.PUSH, input),
+  generateGitCommitMessage: (input: import('@proma/shared').GitCommitMessageInput) => ipcRenderer.invoke(IPC_CHANNELS.GENERATE_COMMIT_MESSAGE, input),
 
   openDetachedPreview: (input: DetachedPreviewWindowInput) => {
     return ipcRenderer.invoke(IPC_CHANNELS.OPEN_DETACHED_PREVIEW, input) as Promise<string | null>

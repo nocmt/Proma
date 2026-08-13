@@ -1237,6 +1237,16 @@ export class AgentOrchestrator {
           return { behavior: 'allow' as const }
         }
 
+        if (toolName === 'Bash' && permissionService.isHardBlockedBash(input)) {
+          return { behavior: 'deny' as const, message: '该 Shell 命令包含高风险包装器或远程脚本执行结构，已被安全策略阻止。请拆分命令并明确说明每一步。' }
+        }
+
+        if (permissionService.hasSensitivePath(toolName, input) && currentMode === 'bypassPermissions') {
+          return permissionService.requestSingleApproval(sessionId, toolName, input, options, (request) => {
+            this.eventBus.emit(sessionId, { kind: 'proma_event', event: { type: 'permission_request', request } })
+          })
+        }
+
         // 所有 Pi 会话均可使用受管浏览器。主进程仍隔离网页，并拒绝私网、下载、弹窗和网页权限；
         // 页面内容始终视为不可信输入。计划模式仅允许只读浏览器操作。
         if (toolName.startsWith('Browser')) {
@@ -1245,7 +1255,13 @@ export class AgentOrchestrator {
               ? { behavior: 'allow' as const, updatedInput: input }
               : { behavior: 'deny' as const, message: '计划模式下只能观察受管浏览器，请在计划获批后再进行网页交互。' }
           }
-          return { behavior: 'allow' as const, updatedInput: input }
+          if (currentMode === 'bypassPermissions') return { behavior: 'allow' as const, updatedInput: input }
+          if (currentMode === 'auto' && PLAN_MODE_READ_ONLY_BROWSER_TOOLS.has(toolName)) {
+            return { behavior: 'allow' as const, updatedInput: input }
+          }
+          return permissionService.requestApproval(sessionId, toolName, input, options, (request) => {
+            this.eventBus.emit(sessionId, { kind: 'proma_event', event: { type: 'permission_request', request } })
+          })
         }
 
         const planningDeletionPermission = resolvePlanningDeletionPermission(
@@ -1268,6 +1284,19 @@ export class AgentOrchestrator {
         // ── 普通工具的权限分派 ──
 
         switch (currentMode) {
+          case 'default':
+            return permissionService.requestApproval(sessionId, toolName, input, options, (request) => {
+              this.eventBus.emit(sessionId, { kind: 'proma_event', event: { type: 'permission_request', request } })
+            })
+
+          case 'auto':
+            if (permissionService.isReadOnlyTool(toolName, input)) {
+              return { behavior: 'allow' as const, updatedInput: input }
+            }
+            return permissionService.requestApproval(sessionId, toolName, input, options, (request) => {
+              this.eventBus.emit(sessionId, { kind: 'proma_event', event: { type: 'permission_request', request } })
+            })
+
           case 'bypassPermissions':
             return { behavior: 'allow' as const, updatedInput: input }
 

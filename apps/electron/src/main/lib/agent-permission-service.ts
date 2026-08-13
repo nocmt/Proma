@@ -22,6 +22,8 @@ import {
   isSafeBashCommand,
   isDangerousCommand,
   hasDangerousStructure,
+  isHardBlockedCommand,
+  isSensitivePermissionPath,
 } from '@proma/shared'
 
 /** SDK PermissionBehavior */
@@ -137,7 +139,7 @@ export class AgentPermissionService {
       }
 
       // 会话白名单检查（用户之前选择了"始终允许"）
-      if (this.isWhitelisted(sessionId, toolName, input)) return allow()
+      if (!this.hasSensitivePath(toolName, input) && !this.isHardBlockedBash(input) && this.isWhitelisted(sessionId, toolName, input)) return allow()
 
       // auto 模式本地 classifier：只读工具（Read/Glob/Grep/WebSearch/WebFetch 及只读 Bash 命令）自动放行
       // 原因：CLI 的 --permission-prompt-tool stdio 会把每次 tool 调用都转发给 canUseTool，
@@ -189,6 +191,26 @@ export class AgentPermissionService {
     })
   }
 
+  /** 请求一次普通工具批准；请求批准模式不自动放行只读工具。 */
+  requestApproval(
+    sessionId: string,
+    toolName: string,
+    input: Record<string, unknown>,
+    options: CanUseToolOptions,
+    sendToRenderer: (request: PermissionRequest) => void,
+  ): Promise<PermissionResult> {
+    const request = this.buildPermissionRequest(sessionId, toolName, input, options)
+    sendToRenderer(request)
+    return new Promise<PermissionResult>((resolve) => {
+      this.pendingPermissions.set(request.requestId, { resolve, request })
+      options.signal.addEventListener('abort', () => {
+        if (!this.pendingPermissions.has(request.requestId)) return
+        this.pendingPermissions.delete(request.requestId)
+        resolve({ behavior: 'deny' as const, message: '操作已中止' })
+      }, { once: true })
+    })
+  }
+
   /**
    * 响应权限请求（由 IPC handler 调用）
    *
@@ -201,7 +223,7 @@ export class AgentPermissionService {
     const sessionId = pending.request.sessionId
 
     // "总是允许"选项：加入会话白名单
-    if (alwaysAllow && behavior === 'allow' && pending.request.allowAlways !== false) {
+    if (alwaysAllow && behavior === 'allow' && pending.request.allowAlways !== false && !this.hasSensitivePath(pending.request.toolName, pending.request.toolInput) && !this.isHardBlockedBash(pending.request.toolInput)) {
       this.addToWhitelist(sessionId, pending.request.toolName, pending.request.toolInput)
     }
 
@@ -245,7 +267,8 @@ export class AgentPermissionService {
   /**
    * 判断工具是否为只读操作（智能模式下自动允许）
    */
-  private isReadOnlyTool(toolName: string, input: Record<string, unknown>): boolean {
+  isReadOnlyTool(toolName: string, input: Record<string, unknown>): boolean {
+    if (this.hasSensitivePath(toolName, input) || this.isHardBlockedBash(input)) return false
     // 安全工具白名单
     if (SAFE_TOOLS.includes(toolName)) return true
 
@@ -256,6 +279,16 @@ export class AgentPermissionService {
     }
 
     return false
+  }
+
+  hasSensitivePath(toolName: string, input: Record<string, unknown>): boolean {
+    const candidates: unknown[] = [input.file_path, input.path, input.notebook_path]
+    if (toolName === 'Bash') candidates.push(input.command)
+    return candidates.some((value): value is string => typeof value === 'string' && isSensitivePermissionPath(value))
+  }
+
+  isHardBlockedBash(input: Record<string, unknown>): boolean {
+    return typeof input.command === 'string' && isHardBlockedCommand(input.command)
   }
 
   /**

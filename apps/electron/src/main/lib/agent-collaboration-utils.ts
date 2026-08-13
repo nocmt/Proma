@@ -14,7 +14,9 @@ import {
 
 const PERMISSION_RANK: Record<PromaPermissionMode, number> = {
   plan: 0,
-  bypassPermissions: 1,
+  default: 1,
+  auto: 2,
+  bypassPermissions: 3,
 }
 
 export const MAX_RUNNING_DELEGATIONS_PER_PARENT = 50

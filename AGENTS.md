@@ -37,7 +37,7 @@ bun run dist:fast
 
 ## 目录与边界
 
-```text
+```
 apps/electron/                    Electron 主应用
   src/main/lib/                   主进程服务、Agent/Pi runtime、持久化
   src/preload/                    类型安全 IPC bridge

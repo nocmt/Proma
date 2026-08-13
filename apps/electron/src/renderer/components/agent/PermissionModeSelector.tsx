@@ -8,16 +8,18 @@
 
 import * as React from 'react'
 import { useAtom, useAtomValue, useSetAtom } from 'jotai'
-import { Zap, Map as MapIcon } from 'lucide-react'
-import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from '@/components/ui/tooltip'
+import { Zap, Map as MapIcon, Hand, ShieldCheck, Check } from 'lucide-react'
 import { Button } from '@/components/ui/button'
 import { agentPermissionModeMapAtom, agentDefaultPermissionModeAtom, sessionPersistedPermissionModeAtom, sessionExistsAtom, agentPlanModeSessionsAtom } from '@/atoms/agent-atoms'
 import type { PromaPermissionMode } from '@proma/shared'
 import { PROMA_PERMISSION_MODE_CONFIG, PROMA_PERMISSION_MODE_ORDER } from '@proma/shared'
 import { getDisplayedPermissionMode, updatePlanModeSessionSet } from '@/lib/agent-plan-mode'
 import { inputToolbarButtonClass } from '@/components/ai-elements/input-toolbar-styles'
+import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover'
 
 const MODE_ICONS: Record<PromaPermissionMode, React.ComponentType<{ className?: string }>> = {
+  default: Hand,
+  auto: ShieldCheck,
   bypassPermissions: Zap,
   plan: MapIcon,
 }
@@ -36,6 +38,22 @@ export function PermissionModeSelector({ sessionId }: PermissionModeSelectorProp
   const planModeActive = planModeSessions.has(sessionId)
   const displayMode = getDisplayedPermissionMode(mode, planModeActive)
   const sessionExistsInList = useAtomValue(sessionExistsAtom(sessionId))
+  const [open, setOpen] = React.useState(false)
+  const closeTimerRef = React.useRef<number | null>(null)
+
+  const cancelClose = React.useCallback(() => {
+    if (closeTimerRef.current !== null) {
+      window.clearTimeout(closeTimerRef.current)
+      closeTimerRef.current = null
+    }
+  }, [])
+
+  const scheduleClose = React.useCallback(() => {
+    cancelClose()
+    closeTimerRef.current = window.setTimeout(() => setOpen(false), 180)
+  }, [cancelClose])
+
+  React.useEffect(() => () => cancelClose(), [cancelClose])
 
   // 初始化：如果当前 session 不在 Map 中，按以下优先级读回：
   // 1. session meta.permissionMode（每个 tab 独立持久化，重启恢复各自的值）
@@ -52,11 +70,7 @@ export function PermissionModeSelector({ sessionId }: PermissionModeSelectorProp
     })
   }, [sessionId, persistedSessionMode, sessionExistsInList, defaultMode, setModeMap])
 
-  /** 循环切换模式 */
-  const cycleMode = React.useCallback(async () => {
-    const currentIndex = PROMA_PERMISSION_MODE_ORDER.indexOf(displayMode)
-    const nextIndex = (currentIndex + 1) % PROMA_PERMISSION_MODE_ORDER.length
-    const nextMode = PROMA_PERMISSION_MODE_ORDER[nextIndex]!
+  const selectMode = React.useCallback(async (nextMode: PromaPermissionMode) => {
     const prevMode = mode
     const prevPlanModeActive = planModeActive
 
@@ -84,32 +98,46 @@ export function PermissionModeSelector({ sessionId }: PermissionModeSelectorProp
         updatePlanModeSessionSet(prev, sessionId, prevPlanModeActive || prevMode === 'plan')
       )
     }
-  }, [displayMode, mode, planModeActive, sessionId, setModeMap, setPlanModeSessions])
+  }, [mode, planModeActive, sessionId, setModeMap, setPlanModeSessions])
 
   const config = PROMA_PERMISSION_MODE_CONFIG[displayMode]
   const Icon = MODE_ICONS[displayMode]
 
   return (
-    <TooltipProvider delayDuration={300}>
-      <Tooltip>
-        <TooltipTrigger asChild>
-          <Button
-            type="button"
-            variant="ghost"
-            size="icon"
-            aria-label={config.label}
-            onClick={() => { cycleMode(); requestAnimationFrame(() => document.querySelector<HTMLElement>('.ProseMirror')?.focus()) }}
-            className={inputToolbarButtonClass}
-          >
-            <Icon className="size-5" />
-          </Button>
-        </TooltipTrigger>
-        <TooltipContent side="bottom" className="max-w-[200px]">
-          <p className="font-medium">{config.label}</p>
-          <p className="text-xs text-muted-foreground mt-0.5">{config.description}</p>
-          <p className="text-xs text-muted-foreground mt-1">点击切换模式</p>
-        </TooltipContent>
-      </Tooltip>
-    </TooltipProvider>
+    <Popover open={open} onOpenChange={(nextOpen) => { cancelClose(); setOpen(nextOpen) }}>
+      <PopoverTrigger asChild>
+        <Button
+          type="button"
+          variant="ghost"
+          size="icon"
+          aria-label={config.label}
+          title={`${config.label}：${config.description}`}
+          className={inputToolbarButtonClass}
+          onMouseEnter={() => { cancelClose(); setOpen(true) }}
+          onMouseLeave={scheduleClose}
+        >
+          <Icon className="size-5" />
+        </Button>
+      </PopoverTrigger>
+      <PopoverContent
+        side="top"
+        align="start"
+        sideOffset={8}
+        className="w-64 p-1"
+        onMouseEnter={cancelClose}
+        onMouseLeave={scheduleClose}
+        onOpenAutoFocus={(event) => event.preventDefault()}
+      >
+        <div className="mb-1 border-b border-border/50 px-2 py-1.5">
+          <p className="text-xs font-medium text-foreground">权限模式</p>
+          <p className="mt-0.5 text-[11px] text-muted-foreground">悬浮打开，点击选项立即切换</p>
+        </div>
+          {PROMA_PERMISSION_MODE_ORDER.map((candidate) => {
+            const candidateConfig = PROMA_PERMISSION_MODE_CONFIG[candidate]
+            const CandidateIcon = MODE_ICONS[candidate]
+            return <button key={candidate} type="button" onClick={() => { void selectMode(candidate); setOpen(false); requestAnimationFrame(() => document.querySelector<HTMLElement>('.ProseMirror')?.focus()) }} className="flex w-full items-center gap-2 rounded-md px-2 py-2 text-left text-sm outline-none transition-colors hover:bg-accent/70 focus-visible:bg-accent/70"><CandidateIcon className="size-4 shrink-0" /><span className="min-w-0 flex-1"><span className="block font-medium">{candidateConfig.label}</span><span className="block text-xs text-muted-foreground">{candidateConfig.description}</span></span>{displayMode === candidate && <Check className="size-4 shrink-0 text-primary" />}</button>
+          })}
+      </PopoverContent>
+    </Popover>
   )
 }

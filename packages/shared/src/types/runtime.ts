@@ -142,6 +142,44 @@ export interface UnstagedChangesResult {
   gitRootNames: string[]
 }
 
+export interface GitChangeEntry {
+  filePath: string
+  status: 'added' | 'modified' | 'deleted' | 'renamed' | 'untracked'
+}
+
+export interface GitManagementStatus {
+  isGitRepo: boolean
+  gitRoot: string | null
+  branch: string | null
+  ahead: number
+  behind: number
+  remoteUrl: string | null
+  staged: GitChangeEntry[]
+  unstaged: GitChangeEntry[]
+  untracked: GitChangeEntry[]
+}
+
+export interface GitManagementInput {
+  repoPath: string
+  filePaths?: string[]
+}
+
+export interface GitCommitInput extends GitManagementInput {
+  message: string
+}
+
+/** 使用当前 Agent 会话模型生成 Git 提交信息 */
+export interface GitCommitMessageInput {
+  sessionId: string
+  repoPath: string
+}
+
+export interface GitCommandResult {
+  ok: boolean
+  message: string
+  output?: string
+}
+
 /** Git Worktree 信息 */
 export interface WorktreeInfo {
   /** worktree 绝对路径 */
@@ -376,6 +414,12 @@ export const IPC_CHANNELS = {
   LIST_WORKTREES: 'git:list-worktrees',
   /** 获取 Worktree 相对于基准分支的全量变更 */
   GET_WORKTREE_CHANGES: 'git:get-worktree-changes',
+  GET_MANAGEMENT_STATUS: 'git:get-management-status',
+  STAGE_FILES: 'git:stage-files',
+  UNSTAGE_FILES: 'git:unstage-files',
+  COMMIT: 'git:commit',
+  PUSH: 'git:push',
+  GENERATE_COMMIT_MESSAGE: 'git:generate-commit-message',
   /** 在系统默认浏览器中打开外部链接 */
   OPEN_EXTERNAL: 'shell:open-external',
   /** 用系统默认应用打开任意文件 */

@@ -36,7 +36,7 @@
     },
     "apps/electron": {
       "name": "@proma/electron",
-      "version": "0.17.12",
+      "version": "0.17.26",
       "dependencies": {
         "@earendil-works/pi-agent-core": "0.82.1",
         "@earendil-works/pi-ai": "0.82.1",
@@ -153,7 +153,7 @@
     },
     "packages/core": {
       "name": "@proma/core",
-      "version": "0.2.15",
+      "version": "0.2.16",
       "dependencies": {
         "@proma/shared": "workspace:*",
         "highlight.js": "^11.11.1",
@@ -180,7 +180,7 @@
     },
     "packages/shared": {
       "name": "@proma/shared",
-      "version": "0.1.54",
+      "version": "0.1.61",
       "devDependencies": {
         "typescript": "^5.0.0",
       },

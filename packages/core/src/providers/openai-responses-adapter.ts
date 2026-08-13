@@ -388,7 +388,7 @@ export class OpenAIResponsesAdapter implements ProviderAdapter {
       body: JSON.stringify({
         model: input.modelId,
         input: [{ role: 'user', content: input.prompt }],
-        max_output_tokens: 50,
+        max_output_tokens: input.maxTokens ?? 50,
       }),
     }
   }

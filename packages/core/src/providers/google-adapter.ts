@@ -303,7 +303,7 @@ export class GoogleAdapter implements ProviderAdapter {
       },
       body: JSON.stringify({
         contents: [{ role: 'user', parts: [{ text: input.prompt }] }],
-        generationConfig: { maxOutputTokens: 50 },
+        generationConfig: { maxOutputTokens: input.maxTokens ?? 50 },
       }),
     }
   }

@@ -1504,11 +1504,11 @@ export interface ExitPlanModeResponse {
 // ===== 权限系统类型 =====
 
 /** 当前 Proma 支持的权限模式，值直接映射 SDK 原生 permissionMode */
-export const PROMA_PERMISSION_MODES = ['bypassPermissions', 'plan'] as const
+export const PROMA_PERMISSION_MODES = ['default', 'auto', 'bypassPermissions', 'plan'] as const
 
 export type PromaPermissionMode = typeof PROMA_PERMISSION_MODES[number]
 
-export const PROMA_DEFAULT_PERMISSION_MODE: PromaPermissionMode = 'bypassPermissions'
+export const PROMA_DEFAULT_PERMISSION_MODE: PromaPermissionMode = 'auto'
 
 export interface PromaPermissionModeConfig {
   /** 对应 Claude Agent SDK 的 permissionMode */
@@ -1519,10 +1519,20 @@ export interface PromaPermissionModeConfig {
 
 /** Proma 权限模式的单一配置来源 */
 export const PROMA_PERMISSION_MODE_CONFIG = {
+  default: {
+    sdkMode: 'default',
+    label: '请求批准',
+    description: '每次工具调用前请求你的批准',
+  },
+  auto: {
+    sdkMode: 'auto',
+    label: '自动审核',
+    description: '自动判断安全性，高风险申请',
+  },
   bypassPermissions: {
     sdkMode: 'bypassPermissions',
-    label: '完全自动',
-    description: '所有工具调用自动允许',
+    label: '始终授权',
+    description: '所有工具调用始终自动允许',
   },
   plan: {
     sdkMode: 'plan',

@@ -20,6 +20,7 @@ import { cn } from '@/lib/utils'
 import { FileBrowser, FileDropZone, FileTypeIcon, FileSearchBar, computeRevealAncestors, isPathUnderRoot, computeTreeRowLayout, AncestorGuides, STICKY_ROW_BASE_CLASS, canBeSticky } from '@/components/file-browser'
 import { DiffPanelTabBar } from '@/components/diff/DiffPanelTabBar'
 import { DiffChangesList } from '@/components/diff/DiffChangesList'
+import { GitManagementPanel } from '@/components/git/GitManagementView'
 import { ChatView } from '@/components/chat/ChatView'
 import {
   agentSidePanelOpenAtom,
@@ -480,6 +481,8 @@ export function SidePanel({ sessionId, sessionPath, activeTab, onTabChange, widt
             ) : (
               <div className="flex-1 flex items-center justify-center text-muted-foreground text-xs">暂无问答会话</div>
             )
+          ) : effectiveActiveTab === 'git' ? (
+            <GitManagementPanel sessionId={sessionId} onFileClick={handleDiffFileClick} />
           ) : effectiveActiveTab === 'changes' ? (
             sessionPath ? (
               <DiffChangesList

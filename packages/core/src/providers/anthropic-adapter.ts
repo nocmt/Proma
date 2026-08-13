@@ -454,7 +454,7 @@ export class AnthropicAdapter implements ProviderAdapter {
 
     const body: Record<string, unknown> = {
       model: input.modelId,
-      max_tokens: 50,
+      max_tokens: input.maxTokens ?? 50,
       messages: [{ role: 'user', content: input.prompt }],
     }
 

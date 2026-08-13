@@ -14,10 +14,7 @@ export const SAFE_TOOLS: readonly string[] = [
   'WebFetch',        // 网页获取
   // Pi 受管浏览器：网页隔离、私网/下载/弹窗/权限已在主进程策略层拦截。
   'BrowserObserve',
-  'BrowserNavigate',
-  'BrowserClick',
-  'BrowserFill',
-  'BrowserPress',
+  // 浏览器导航、点击、填写和按键会改变外部状态，必须经过权限策略。
   'BrowserScreenshot',
   'BrowserListTabs',
   'BrowserNewTab',
@@ -72,6 +69,16 @@ export const DANGEROUS_COMMANDS: readonly string[] = [
   'npm publish',
   'curl', 'wget',
   'ssh', 'scp',
+  'docker', 'kubectl', 'terraform', 'aws', 'gcloud',
+]
+
+/** 不应通过普通“始终允许”绕过的 Shell 结构。 */
+export const HARD_BLOCKED_COMMAND_PATTERNS: readonly RegExp[] = [
+  /(?:^|\s)(?:bash|sh|zsh|fish|node|python(?:3)?|ruby|perl|php)\s+(?:-c|-e|--eval)\b/i,
+  /(?:^|\s)(?:eval|exec)\s/i,
+  /(?:^|\s)(?:curl|wget)\b[^\n]*\|\s*(?:bash|sh|zsh|fish)/i,
+  /(?:^|\s)base64\s+(?:-d|--decode)\b[^\n]*\|/i,
+  /(?:^|\s)rm\s+(?:-[^\n]*f[^\n]*\s+)?(?:\/|~|\$HOME|\$USERPROFILE)(?:\s|$)/i,
 ]
 
 /**
@@ -109,4 +116,33 @@ export function isSafeBashCommand(command: string): boolean {
 export function isDangerousCommand(command: string): boolean {
   const trimmed = command.trim().toLowerCase()
   return DANGEROUS_COMMANDS.some((dc) => trimmed.startsWith(dc.toLowerCase()))
+}
+
+/** 判断命令是否命中不可由普通白名单绕过的硬阻断规则。 */
+export function isHardBlockedCommand(command: string): boolean {
+  const trimmed = command.trim()
+  return HARD_BLOCKED_COMMAND_PATTERNS.some((pattern) => pattern.test(trimmed))
+}
+
+/** 规范化路径，供权限边界比较使用。 */
+export function normalizePermissionPath(value: string): string {
+  return value.trim().replaceAll('\\', '/').replace(/\/+/g, '/').replace(/\/$/, '').toLowerCase()
+}
+
+/** 判断路径是否位于授权根目录中。 */
+export function isPathWithinRoots(value: string, roots: readonly string[]): boolean {
+  const path = normalizePermissionPath(value)
+  return roots.some((root) => {
+    const normalizedRoot = normalizePermissionPath(root)
+    return path === normalizedRoot || path.startsWith(`${normalizedRoot}/`)
+  })
+}
+
+/** 敏感目录/凭据文件不允许通过“始终授权”放行。 */
+export function isSensitivePermissionPath(value: string): boolean {
+  const path = normalizePermissionPath(value)
+  return /(^|\/)\.ssh(?:\/|$)/.test(path)
+    || /(^|\/)\.gnupg(?:\/|$)/.test(path)
+    || /(^|\/)(?:\.env(?:\..*)?|credentials?|secrets?)(?:$|\/)/.test(path)
+    || /(?:id_rsa|id_ed25519|private_key|token|password|passwd|\.pem|\.p12|\.key)$/.test(path)
 }

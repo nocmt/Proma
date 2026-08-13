@@ -236,6 +236,8 @@ export interface TitleRequestInput {
   modelId: string
   /** 标题生成 prompt（已包含用户消息） */
   prompt: string
+  /** 输出预算；标题默认较小，长文本生成可显式提高 */
+  maxTokens?: number
 }
 
 // ===== 适配器接口 =====

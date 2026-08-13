@@ -30,6 +30,9 @@ import type {
 import type {
   RuntimeStatus,
   GitRepoStatus,
+  GitManagementInput,
+  GitCommitInput,
+  GitCommitMessageInput,
   Channel,
   ChannelCreateInput,
   ChannelUpdateInput,
@@ -161,6 +164,7 @@ import { getRuntimeStatus, getGitRepoStatus, reinitializeRuntime } from './lib/r
 import { browserController } from './lib/browser-controller'
 import { resolveBrowserProfileKey } from './lib/browser-profile-policy'
 import { getUnstagedChanges, invalidateGitDiffCache, getFileDiff, getUntrackedContent, revertFile, getDiffContents, listWorktrees, getWorktreeChanges, getMainRepoRoot } from './lib/git-diff-service'
+import { getGitManagementStatus, stageFiles, unstageFiles, commitFiles, pushFiles, generateGitCommitMessage } from './lib/git-management-service'
 import { registerPromaDirectoryPath, registerPromaFilePath } from './lib/local-file-protocol'
 import { registerUpdaterIpc } from './lib/updater/updater-ipc'
 import {
@@ -1159,6 +1163,27 @@ export function registerIpcHandlers(): void {
       return getWorktreeChanges(worktreePath, baseBranch)
     }
   )
+
+  const resolveManagedGitPath = (repoPath: string): string | null => {
+    if (typeof repoPath !== 'string' || !repoPath) return null
+    const workspace = listAgentWorkspaces().find((item) => item.projectRootPath && resolve(item.projectRootPath) === resolve(repoPath))
+    return workspace?.projectRootPath ?? null
+  }
+  ipcMain.handle(IPC_CHANNELS.GET_MANAGEMENT_STATUS, async (_, repoPath: string) => {
+    const allowed = resolveManagedGitPath(repoPath)
+    return allowed ? getGitManagementStatus(allowed) : { isGitRepo: false, gitRoot: null, branch: null, ahead: 0, behind: 0, remoteUrl: null, staged: [], unstaged: [], untracked: [] }
+  })
+  ipcMain.handle(IPC_CHANNELS.STAGE_FILES, async (_, input: GitManagementInput) => { const allowed = resolveManagedGitPath(input?.repoPath); return allowed ? stageFiles({ ...input, repoPath: allowed }) : { ok: false, message: '项目路径未获授权' } })
+  ipcMain.handle(IPC_CHANNELS.UNSTAGE_FILES, async (_, input: GitManagementInput) => { const allowed = resolveManagedGitPath(input?.repoPath); return allowed ? unstageFiles({ ...input, repoPath: allowed }) : { ok: false, message: '项目路径未获授权' } })
+  ipcMain.handle(IPC_CHANNELS.COMMIT, async (_, input: GitCommitInput) => { const allowed = resolveManagedGitPath(input?.repoPath); return allowed ? commitFiles({ ...input, repoPath: allowed }) : { ok: false, message: '项目路径未获授权' } })
+  ipcMain.handle(IPC_CHANNELS.PUSH, async (_, input: GitManagementInput) => { const allowed = resolveManagedGitPath(input?.repoPath); return allowed ? pushFiles({ ...input, repoPath: allowed }) : { ok: false, message: '项目路径未获授权' } })
+  ipcMain.handle(IPC_CHANNELS.GENERATE_COMMIT_MESSAGE, async (_, input: GitCommitMessageInput) => {
+    const allowed = resolveManagedGitPath(input?.repoPath)
+    const session = typeof input?.sessionId === 'string' ? getAgentSessionMeta(input.sessionId) : undefined
+    if (!allowed || !session?.channelId || !session.modelId) return { ok: false, message: '当前会话没有可用的模型或项目路径未获授权' }
+    if (session.workspaceId && listAgentWorkspaces().find((item) => item.id === session.workspaceId)?.projectRootPath !== allowed) return { ok: false, message: '会话与项目路径不匹配' }
+    return generateGitCommitMessage({ ...input, repoPath: allowed, channelId: session.channelId, modelId: session.modelId })
+  })
 
   // 打开独立预览窗口
   ipcMain.handle(
