@@ -428,9 +428,12 @@ export function SidePanel({ sessionId, sessionPath, activeTab, onTabChange, widt
   const sideChatMap = useAtomValue(agentSideChatMapAtom)
   const setSideChatMap = useSetAtom(agentSideChatMapAtom)
   const sideChatConversationId = sideChatMap.get(sessionId) ?? null
-  const effectiveActiveTab: AgentSidePanelTab = activeTab === 'chat' && !sideChatConversationId
-    ? 'files'
-    : activeTab
+  const persistedTab = activeTab as string
+  const effectiveActiveTab: AgentSidePanelTab = persistedTab === 'git'
+    ? 'changes'
+    : activeTab === 'chat' && !sideChatConversationId
+      ? 'files'
+      : activeTab
 
   const handleCloseChatTab = React.useCallback(() => {
     setSideChatMap((prev) => {
@@ -481,29 +484,8 @@ export function SidePanel({ sessionId, sessionPath, activeTab, onTabChange, widt
             ) : (
               <div className="flex-1 flex items-center justify-center text-muted-foreground text-xs">暂无问答会话</div>
             )
-          ) : effectiveActiveTab === 'git' ? (
-            <GitManagementPanel sessionId={sessionId} onFileClick={handleDiffFileClick} />
           ) : effectiveActiveTab === 'changes' ? (
-            sessionPath ? (
-              <DiffChangesList
-                key={sessionId}
-                dirPath={workspaces.find((workspace) => workspace.id === currentWorkspaceId)?.projectRootPath ?? sessionPath}
-                sessionId={sessionId}
-                sessionPath={sessionPath}
-                workspaceFilesPath={workspaceFilesPath || undefined}
-                extraPaths={fileAccessPathsMemo}
-                refreshVersion={diffRefreshVersion}
-                selectedFilePath={selectedFilePath}
-                onFileClick={handleDiffFileClick}
-                workspaceSlug={workspaceSlug || undefined}
-                worktreeRepoPaths={worktreeRepoPathsMemo}
-                nonGitFileChanges={nonGitFileChanges}
-                currentFileChangeRunId={fileChangesCurrentRunId}
-                onPlainFileClick={handleFilePreview}
-              />
-            ) : (
-              <div className="flex-1 flex items-center justify-center text-muted-foreground text-xs">等待会话初始化...</div>
-            )
+            <GitManagementPanel sessionId={sessionId} onFileClick={handleDiffFileClick} />
           ) : effectiveActiveTab === 'files' ? (
             <div className="flex-1 min-h-0 flex flex-col pt-2 mx-2 mb-2">
               {sessionPath ? (

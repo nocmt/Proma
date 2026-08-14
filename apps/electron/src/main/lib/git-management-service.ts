@@ -1,7 +1,8 @@
 import { spawn } from 'node:child_process'
 import { resolve } from 'node:path'
-import { readFile } from 'node:fs/promises'
-import type { GitChangeEntry, GitCommandResult, GitCommitInput, GitCommitMessageInput, GitManagementStatus, GitManagementInput } from '@proma/shared'
+import { readFile, writeFile } from 'node:fs/promises'
+import { basename, relative } from 'node:path'
+import type { GitChangeEntry, GitCommandResult, GitCommitInput, GitCommitMessageInput, GitManagementStatus, GitManagementInput, GitIgnoreInput, GitRepositoryCandidate } from '@proma/shared'
 import { getAdapter, fetchTitle } from '@proma/core'
 import { listChannels, resolveChannelRuntimeApiKey, resolveCodexOAuthCredentials, persistCodexOAuthCredentials } from './channel-manager'
 import { generateCodexTitle } from './adapters/pi-codex-title-generator'
@@ -101,6 +102,53 @@ export async function pushFiles(input: GitManagementInput): Promise<GitCommandRe
   if (!root) return { ok: false, message: '目标目录不是 Git 仓库' }
   const result = await runGit(['push'], root)
   return { ok: result.ok, message: result.ok ? '推送成功' : result.stderr.trim() || '推送失败', output: result.stdout }
+}
+
+export async function pullFiles(input: GitManagementInput): Promise<GitCommandResult> {
+  const root = await findRoot(input.repoPath)
+  if (!root) return { ok: false, message: '目标目录不是 Git 仓库' }
+  const result = await runGit(['pull', '--ff-only'], root)
+  return { ok: result.ok, message: result.ok ? '拉取成功' : result.stderr.trim() || '拉取失败', output: result.stdout }
+}
+
+export async function addToGitignore(input: GitIgnoreInput): Promise<GitCommandResult> {
+  const root = await findRoot(input.repoPath)
+  if (!root) return { ok: false, message: '目标目录不是 Git 仓库' }
+  const filePath = input.filePath.trim()
+  const relativePath = relative(root, resolve(root, filePath)).replaceAll('\\', '/')
+  if (!relativePath || relativePath.startsWith('../') || relativePath === '..' || relativePath.startsWith('/')) {
+    return { ok: false, message: '文件路径不在仓库内' }
+  }
+  const ignorePath = resolve(root, '.gitignore')
+  let content = ''
+  try { content = await readFile(ignorePath, 'utf8') } catch { /* 文件不存在时从空内容开始 */ }
+  const entries = new Set(content.split(/\r?\n/).map((line) => line.trim()).filter(Boolean))
+  if (entries.has(relativePath)) return { ok: true, message: '文件已在 .gitignore 中' }
+  const next = `${content.replace(/\s*$/, '')}${content.trim() ? '\n' : ''}${relativePath}\n`
+  try {
+    await writeFile(ignorePath, next, 'utf8')
+    return { ok: true, message: `已将 ${relativePath} 添加到 .gitignore` }
+  } catch (error) {
+    return { ok: false, message: error instanceof Error ? error.message : '写入 .gitignore 失败' }
+  }
+}
+
+export async function initRepository(repoPath: string): Promise<GitCommandResult> {
+  const result = await runGit(['init'], repoPath)
+  return { ok: result.ok, message: result.ok ? '已初始化 Git 仓库' : result.stderr.trim() || '初始化 Git 仓库失败', output: result.stdout }
+}
+
+export async function listManagedRepositories(paths: string[]): Promise<GitRepositoryCandidate[]> {
+  const candidates: GitRepositoryCandidate[] = []
+  const seen = new Set<string>()
+  for (const path of paths) {
+    const root = await findRoot(path)
+    const key = root ?? resolve(path)
+    if (seen.has(key)) continue
+    seen.add(key)
+    candidates.push({ path: resolve(path), gitRoot: root, isGitRepo: Boolean(root), displayName: basename(root ?? path) })
+  }
+  return candidates
 }
 
 export async function generateGitCommitMessage(input: GitCommitMessageInput & { channelId: string; modelId: string }): Promise<GitCommandResult> {

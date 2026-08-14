@@ -180,6 +180,24 @@ export interface GitCommandResult {
   output?: string
 }
 
+export interface GitIgnoreInput {
+  repoPath: string
+  filePath: string
+  sessionId?: string
+}
+
+export interface GitInitInput {
+  repoPath: string
+  sessionId: string
+}
+
+export interface GitRepositoryCandidate {
+  path: string
+  gitRoot: string | null
+  isGitRepo: boolean
+  displayName: string
+}
+
 /** Git Worktree 信息 */
 export interface WorktreeInfo {
   /** worktree 绝对路径 */
@@ -419,7 +437,11 @@ export const IPC_CHANNELS = {
   UNSTAGE_FILES: 'git:unstage-files',
   COMMIT: 'git:commit',
   PUSH: 'git:push',
+  PULL: 'git:pull',
   GENERATE_COMMIT_MESSAGE: 'git:generate-commit-message',
+  ADD_TO_IGNORE: 'git:add-to-ignore',
+  INIT_REPOSITORY: 'git:init-repository',
+  LIST_MANAGED_REPOSITORIES: 'git:list-managed-repositories',
   /** 在系统默认浏览器中打开外部链接 */
   OPEN_EXTERNAL: 'shell:open-external',
   /** 用系统默认应用打开任意文件 */

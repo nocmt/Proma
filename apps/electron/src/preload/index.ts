@@ -220,7 +220,11 @@ export interface ElectronAPI {
   unstageGitFiles: (input: import('@proma/shared').GitManagementInput) => Promise<import('@proma/shared').GitCommandResult>
   commitGit: (input: import('@proma/shared').GitCommitInput) => Promise<import('@proma/shared').GitCommandResult>
   pushGit: (input: import('@proma/shared').GitManagementInput) => Promise<import('@proma/shared').GitCommandResult>
+  pullGit: (input: import('@proma/shared').GitManagementInput) => Promise<import('@proma/shared').GitCommandResult>
   generateGitCommitMessage: (input: import('@proma/shared').GitCommitMessageInput) => Promise<import('@proma/shared').GitCommandResult>
+  addToGitignore: (input: import('@proma/shared').GitIgnoreInput) => Promise<import('@proma/shared').GitCommandResult>
+  initGitRepository: (input: import('@proma/shared').GitInitInput) => Promise<import('@proma/shared').GitCommandResult>
+  listManagedGitRepositories: (sessionId: string) => Promise<import('@proma/shared').GitRepositoryCandidate[]>
   /** 在独立窗口打开当前文件预览 */
   openDetachedPreview: (input: DetachedPreviewWindowInput) => Promise<string | null>
   /** 获取独立预览窗口数据 */
@@ -1299,7 +1303,11 @@ const electronAPI: ElectronAPI = {
   unstageGitFiles: (input: import('@proma/shared').GitManagementInput) => ipcRenderer.invoke(IPC_CHANNELS.UNSTAGE_FILES, input),
   commitGit: (input: import('@proma/shared').GitCommitInput) => ipcRenderer.invoke(IPC_CHANNELS.COMMIT, input),
   pushGit: (input: import('@proma/shared').GitManagementInput) => ipcRenderer.invoke(IPC_CHANNELS.PUSH, input),
+  pullGit: (input: import('@proma/shared').GitManagementInput) => ipcRenderer.invoke(IPC_CHANNELS.PULL, input),
   generateGitCommitMessage: (input: import('@proma/shared').GitCommitMessageInput) => ipcRenderer.invoke(IPC_CHANNELS.GENERATE_COMMIT_MESSAGE, input),
+  addToGitignore: (input: import('@proma/shared').GitIgnoreInput) => ipcRenderer.invoke(IPC_CHANNELS.ADD_TO_IGNORE, input),
+  initGitRepository: (input: import('@proma/shared').GitInitInput) => ipcRenderer.invoke(IPC_CHANNELS.INIT_REPOSITORY, input),
+  listManagedGitRepositories: (sessionId: string) => ipcRenderer.invoke(IPC_CHANNELS.LIST_MANAGED_REPOSITORIES, sessionId),
 
   openDetachedPreview: (input: DetachedPreviewWindowInput) => {
     return ipcRenderer.invoke(IPC_CHANNELS.OPEN_DETACHED_PREVIEW, input) as Promise<string | null>
