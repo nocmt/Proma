@@ -226,18 +226,8 @@ function EnvironmentCard(): React.ReactElement {
   const [result, setResult] = React.useState<EnvironmentCheckResult | null>(null)
   const [isChecking, setIsChecking] = React.useState(false)
 
-  // 初始化时加载缓存的检测结果
-  React.useEffect(() => {
-    window.electronAPI.getSettings().then((settings) => {
-      if (settings.lastEnvironmentCheck) {
-        setResult(settings.lastEnvironmentCheck)
-        setEnvironmentResult(settings.lastEnvironmentCheck)
-      }
-    })
-  }, [])
-
   // 执行环境检测
-  const handleCheck = async () => {
+  const handleCheck = React.useCallback(async (): Promise<void> => {
     setIsChecking(true)
     try {
       const checkResult = await window.electronAPI.checkEnvironment()
@@ -248,19 +238,44 @@ function EnvironmentCard(): React.ReactElement {
     } finally {
       setIsChecking(false)
     }
-  }
+  }, [setEnvironmentResult])
+
+  // 初始化时优先显示缓存；首次没有缓存时立刻启动一次实际检测。
+  React.useEffect(() => {
+    let disposed = false
+
+    void window.electronAPI.getSettings()
+      .then((settings) => {
+        if (disposed) return
+
+        if (settings.lastEnvironmentCheck) {
+          setResult(settings.lastEnvironmentCheck)
+          setEnvironmentResult(settings.lastEnvironmentCheck)
+          return
+        }
+
+        void handleCheck()
+      })
+      .catch((error) => {
+        console.error('[环境检测] 读取缓存失败:', error)
+      })
+
+    return () => {
+      disposed = true
+    }
+  }, [handleCheck, setEnvironmentResult])
 
   // Node.js 检测状态
-  const nodejsStatus = !result
+  const nodejsStatus = isChecking
     ? 'checking'
-    : result.nodejs.installed && result.nodejs.meetsMinimum && result.nodejs.meetsRecommended
+    : result && result.nodejs.installed && result.nodejs.meetsMinimum && result.nodejs.meetsRecommended
       ? 'success'
       : 'warning'
 
   // Git 仅影响仓库状态、Changes 与 Diff，不阻塞基础 Agent。
-  const gitStatus = !result
+  const gitStatus = isChecking
     ? 'checking'
-    : result.git.installed && result.git.meetsRequirement
+    : result && result.git.installed && result.git.meetsRequirement
       ? 'success'
       : 'warning'
 
@@ -296,15 +311,17 @@ function EnvironmentCard(): React.ReactElement {
           status={nodejsStatus}
           version={result?.nodejs.version}
           requirement="可选 · 仅 npx / npm 型 MCP 服务器需要（推荐 22 LTS）"
-          action={{
-            type: 'openExternal',
-            url: result?.nodejs.downloadUrl || 'https://nodejs.org/',
-          }}
           statusText={
             result && nodejsStatus === 'warning'
               ? `v${result.nodejs.version} (建议升级到 22 LTS 以获得最佳体验)`
-              : undefined
+              : !result && !isChecking
+                ? '尚未完成检测，请点击「重新检查」'
+                : undefined
           }
+          action={result ? {
+            type: 'openExternal',
+            url: result.nodejs.downloadUrl || 'https://nodejs.org/',
+          } : { type: 'none' }}
         />
 
         {/* Git 检测卡片 */}
@@ -313,10 +330,11 @@ function EnvironmentCard(): React.ReactElement {
           status={gitStatus}
           version={result?.git.version}
           requirement="可选 · Git 仓库状态、Changes 与 Diff 功能需要"
-          action={{
+          action={result ? {
             type: 'openExternal',
             url: result?.git.downloadUrl || 'https://git-scm.com/',
-          }}
+          } : { type: 'none' }}
+          statusText={!result && !isChecking ? '尚未完成检测，请点击「重新检查」' : undefined}
         />
 
         {/* Windows 提示 */}

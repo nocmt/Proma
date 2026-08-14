@@ -4,28 +4,32 @@
  * 负责检测系统中 Node.js 的可用性和版本信息
  */
 
-import { execSync, spawnSync } from 'child_process'
+import { execFile } from 'node:child_process'
 import { existsSync } from 'fs'
 import { join } from 'path'
+import { promisify } from 'node:util'
 import type { NodeRuntimeStatus } from '@proma/shared'
 import { getNodeInstallPathFromRegistry } from './windows-env'
+
+const execFileAsync = promisify(execFile)
+const RUNTIME_DETECTION_TIMEOUT_MS = 1_500
 
 /**
  * 从系统 PATH 查找 Node.js
  *
  * @returns Node.js 可执行路径，如果未找到返回 null
  */
-function findNodePath(): string | null {
+async function findNodePath(): Promise<string | null> {
   try {
-    const command = process.platform === 'win32' ? 'where node' : 'which node'
+    const command = process.platform === 'win32' ? 'where' : 'which'
 
-    const result = execSync(command, {
+    const { stdout } = await execFileAsync(command, ['node'], {
       encoding: 'utf-8',
-      stdio: ['pipe', 'pipe', 'pipe'],
-      timeout: 5000,
+      timeout: RUNTIME_DETECTION_TIMEOUT_MS,
+      windowsHide: true,
     })
 
-    const nodePath = result.trim().split('\n')[0]
+    const nodePath = stdout.trim().split(/\r?\n/)[0]
 
     if (nodePath && existsSync(nodePath)) {
       return nodePath
@@ -90,17 +94,17 @@ function findNodePath(): string | null {
  * @param nodePath - Node.js 可执行路径
  * @returns 版本号，如果无法获取返回 null
  */
-function getNodeVersion(nodePath: string): string | null {
+async function getNodeVersion(nodePath: string): Promise<string | null> {
   try {
-    const result = spawnSync(nodePath, ['--version'], {
+    const { stdout } = await execFileAsync(nodePath, ['--version'], {
       encoding: 'utf-8',
-      timeout: 5000,
-      stdio: ['pipe', 'pipe', 'pipe'],
+      timeout: RUNTIME_DETECTION_TIMEOUT_MS,
+      windowsHide: true,
     })
 
-    if (result.status === 0 && result.stdout) {
+    if (stdout) {
       // v22.13.1 -> 22.13.1
-      const version = result.stdout.trim().replace(/^v/, '')
+      const version = stdout.trim().replace(/^v/, '')
       return version
     }
   } catch {
@@ -150,7 +154,7 @@ function meetsVersion(version: string, target: string): boolean {
 export async function detectNodeRuntime(): Promise<NodeRuntimeStatus> {
   console.log('[Node.js 检测] 开始检测 Node.js 运行时...')
 
-  const nodePath = findNodePath()
+  const nodePath = await findNodePath()
 
   if (!nodePath) {
     console.warn('[Node.js 检测] 未找到 Node.js')
@@ -162,7 +166,7 @@ export async function detectNodeRuntime(): Promise<NodeRuntimeStatus> {
     }
   }
 
-  const version = getNodeVersion(nodePath)
+  const version = await getNodeVersion(nodePath)
 
   if (!version) {
     console.warn(`[Node.js 检测] Node.js 无法执行: ${nodePath}`)

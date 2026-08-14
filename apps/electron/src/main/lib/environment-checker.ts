@@ -8,6 +8,8 @@ import type { EnvironmentCheckResult } from '@proma/shared'
 import { detectNodeRuntime, checkNodeVersion } from './node-detector'
 import { detectGitRuntime } from './git-detector'
 
+let pendingEnvironmentCheck: Promise<EnvironmentCheckResult> | null = null
+
 /**
  * 获取下载链接
  *
@@ -76,6 +78,23 @@ function meetsVersion(version: string, target: string): boolean {
  * @returns 环境检测结果
  */
 export async function checkEnvironment(): Promise<EnvironmentCheckResult> {
+  if (pendingEnvironmentCheck) {
+    return pendingEnvironmentCheck
+  }
+
+  pendingEnvironmentCheck = performEnvironmentCheck()
+
+  try {
+    return await pendingEnvironmentCheck
+  } finally {
+    pendingEnvironmentCheck = null
+  }
+}
+
+/**
+ * 执行一次实际的环境检测。由 checkEnvironment 管理并发请求去重。
+ */
+async function performEnvironmentCheck(): Promise<EnvironmentCheckResult> {
   console.log('[环境检测] 开始检测运行环境...')
 
   const platform = process.platform as 'darwin' | 'win32' | 'linux'
