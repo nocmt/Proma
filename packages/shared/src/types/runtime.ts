@@ -154,6 +154,8 @@ export interface GitManagementStatus {
   ahead: number
   behind: number
   remoteUrl: string | null
+  /** 当前分支是否已经绑定远端上游分支 */
+  hasUpstream: boolean
   staged: GitChangeEntry[]
   unstaged: GitChangeEntry[]
   untracked: GitChangeEntry[]
@@ -196,6 +198,15 @@ export interface GitRepositoryCandidate {
   gitRoot: string | null
   isGitRepo: boolean
   displayName: string
+}
+
+export interface GitCommitEntry {
+  hash: string
+  shortHash: string
+  subject: string
+  author: string
+  relativeDate: string
+  refs: string[]
 }
 
 /** Git Worktree 信息 */
@@ -442,6 +453,7 @@ export const IPC_CHANNELS = {
   ADD_TO_IGNORE: 'git:add-to-ignore',
   INIT_REPOSITORY: 'git:init-repository',
   LIST_MANAGED_REPOSITORIES: 'git:list-managed-repositories',
+  GET_COMMIT_LOG: 'git:get-commit-log',
   /** 在系统默认浏览器中打开外部链接 */
   OPEN_EXTERNAL: 'shell:open-external',
   /** 用系统默认应用打开任意文件 */

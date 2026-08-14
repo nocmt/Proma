@@ -166,7 +166,7 @@ import { getRuntimeStatus, getGitRepoStatus, reinitializeRuntime } from './lib/r
 import { browserController } from './lib/browser-controller'
 import { resolveBrowserProfileKey } from './lib/browser-profile-policy'
 import { getUnstagedChanges, invalidateGitDiffCache, getFileDiff, getUntrackedContent, revertFile, getDiffContents, listWorktrees, getWorktreeChanges, getMainRepoRoot } from './lib/git-diff-service'
-import { getGitManagementStatus, stageFiles, unstageFiles, commitFiles, pushFiles, pullFiles, generateGitCommitMessage, addToGitignore, initRepository, listManagedRepositories } from './lib/git-management-service'
+import { getGitManagementStatus, stageFiles, unstageFiles, commitFiles, pushFiles, pullFiles, generateGitCommitMessage, addToGitignore, initRepository, listManagedRepositories, getCommitLog } from './lib/git-management-service'
 import { registerPromaDirectoryPath, registerPromaFilePath } from './lib/local-file-protocol'
 import { registerUpdaterIpc } from './lib/updater/updater-ipc'
 import {
@@ -1174,7 +1174,10 @@ export function registerIpcHandlers(): void {
     const attached = session?.attachedDirectories?.find((item) => resolve(item) === resolve(repoPath))
     if (attached) return attached
     const sessionWorkspace = session?.workspaceId ? listAgentWorkspaces().find((item) => item.id === session.workspaceId) : undefined
-    return sessionWorkspace && getWorkspaceAttachedDirectories(sessionWorkspace.slug).some((item) => resolve(item) === resolve(repoPath)) ? repoPath : null
+    if (sessionWorkspace && getWorkspaceAttachedDirectories(sessionWorkspace.slug).some((item) => resolve(item) === resolve(repoPath))) return repoPath
+    const isRegisteredAttachedPath = listAgentWorkspaces().some((item) => getWorkspaceAttachedDirectories(item.slug).some((path) => resolve(path) === resolve(repoPath)))
+      || listAgentSessions().some((item) => [...(item.attachedDirectories ?? []), ...(item.activeWorktree?.path ? [item.activeWorktree.path] : [])].some((path) => resolve(path) === resolve(repoPath)))
+    return isRegisteredAttachedPath ? repoPath : null
   }
   const resolveSessionGitPaths = (sessionId: string): string[] => {
     const session = getAgentSessionMeta(sessionId)
@@ -1183,9 +1186,13 @@ export function registerIpcHandlers(): void {
     return [...(workspace?.projectRootPath ? [workspace.projectRootPath] : []), ...(workspace ? getWorkspaceAttachedDirectories(workspace.slug) : []), ...(session.attachedDirectories ?? []), ...(session.activeWorktree?.path ? [session.activeWorktree.path] : [])]
   }
   ipcMain.handle(IPC_CHANNELS.LIST_MANAGED_REPOSITORIES, async (_, sessionId: string) => listManagedRepositories(resolveSessionGitPaths(sessionId)))
+  ipcMain.handle(IPC_CHANNELS.GET_COMMIT_LOG, async (_, repoPath: string) => {
+    const allowed = resolveManagedGitPath(repoPath)
+    return allowed ? getCommitLog(allowed) : []
+  })
   ipcMain.handle(IPC_CHANNELS.GET_MANAGEMENT_STATUS, async (_, repoPath: string) => {
     const allowed = resolveManagedGitPath(repoPath)
-    return allowed ? getGitManagementStatus(allowed) : { isGitRepo: false, gitRoot: null, branch: null, ahead: 0, behind: 0, remoteUrl: null, staged: [], unstaged: [], untracked: [] }
+    return allowed ? getGitManagementStatus(allowed) : { isGitRepo: false, gitRoot: null, branch: null, ahead: 0, behind: 0, remoteUrl: null, hasUpstream: false, staged: [], unstaged: [], untracked: [] }
   })
   ipcMain.handle(IPC_CHANNELS.STAGE_FILES, async (_, input: GitManagementInput) => { const allowed = resolveManagedGitPath(input?.repoPath); return allowed ? stageFiles({ ...input, repoPath: allowed }) : { ok: false, message: '项目路径未获授权' } })
   ipcMain.handle(IPC_CHANNELS.UNSTAGE_FILES, async (_, input: GitManagementInput) => { const allowed = resolveManagedGitPath(input?.repoPath); return allowed ? unstageFiles({ ...input, repoPath: allowed }) : { ok: false, message: '项目路径未获授权' } })

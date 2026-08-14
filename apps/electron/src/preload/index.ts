@@ -225,6 +225,7 @@ export interface ElectronAPI {
   addToGitignore: (input: import('@proma/shared').GitIgnoreInput) => Promise<import('@proma/shared').GitCommandResult>
   initGitRepository: (input: import('@proma/shared').GitInitInput) => Promise<import('@proma/shared').GitCommandResult>
   listManagedGitRepositories: (sessionId: string) => Promise<import('@proma/shared').GitRepositoryCandidate[]>
+  getGitCommitLog: (repoPath: string) => Promise<import('@proma/shared').GitCommitEntry[]>
   /** 在独立窗口打开当前文件预览 */
   openDetachedPreview: (input: DetachedPreviewWindowInput) => Promise<string | null>
   /** 获取独立预览窗口数据 */
@@ -1308,6 +1309,7 @@ const electronAPI: ElectronAPI = {
   addToGitignore: (input: import('@proma/shared').GitIgnoreInput) => ipcRenderer.invoke(IPC_CHANNELS.ADD_TO_IGNORE, input),
   initGitRepository: (input: import('@proma/shared').GitInitInput) => ipcRenderer.invoke(IPC_CHANNELS.INIT_REPOSITORY, input),
   listManagedGitRepositories: (sessionId: string) => ipcRenderer.invoke(IPC_CHANNELS.LIST_MANAGED_REPOSITORIES, sessionId),
+  getGitCommitLog: (repoPath: string) => ipcRenderer.invoke(IPC_CHANNELS.GET_COMMIT_LOG, repoPath),
 
   openDetachedPreview: (input: DetachedPreviewWindowInput) => {
     return ipcRenderer.invoke(IPC_CHANNELS.OPEN_DETACHED_PREVIEW, input) as Promise<string | null>

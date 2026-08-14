@@ -2,7 +2,7 @@ import { spawn } from 'node:child_process'
 import { resolve } from 'node:path'
 import { readFile, writeFile } from 'node:fs/promises'
 import { basename, relative } from 'node:path'
-import type { GitChangeEntry, GitCommandResult, GitCommitInput, GitCommitMessageInput, GitManagementStatus, GitManagementInput, GitIgnoreInput, GitRepositoryCandidate } from '@proma/shared'
+import type { GitChangeEntry, GitCommandResult, GitCommitEntry, GitCommitInput, GitCommitMessageInput, GitManagementStatus, GitManagementInput, GitIgnoreInput, GitRepositoryCandidate } from '@proma/shared'
 import { getAdapter, fetchTitle } from '@proma/core'
 import { listChannels, resolveChannelRuntimeApiKey, resolveCodexOAuthCredentials, persistCodexOAuthCredentials } from './channel-manager'
 import { generateCodexTitle } from './adapters/pi-codex-title-generator'
@@ -54,16 +54,17 @@ async function findRoot(repoPath: string): Promise<string | null> {
 
 export async function getGitManagementStatus(repoPath: string): Promise<GitManagementStatus> {
   const root = await findRoot(repoPath)
-  if (!root) return { isGitRepo: false, gitRoot: null, branch: null, ahead: 0, behind: 0, remoteUrl: null, staged: [], unstaged: [], untracked: [] }
-  const [status, branch, remote, counts] = await Promise.all([
+  if (!root) return { isGitRepo: false, gitRoot: null, branch: null, ahead: 0, behind: 0, remoteUrl: null, hasUpstream: false, staged: [], unstaged: [], untracked: [] }
+  const [status, branch, remote, counts, upstream] = await Promise.all([
     runGit(['status', '--porcelain=v1', '-z'], root),
     runGit(['branch', '--show-current'], root),
     runGit(['remote', 'get-url', 'origin'], root),
     runGit(['rev-list', '--left-right', '--count', '@{upstream}...HEAD'], root),
+    runGit(['rev-parse', '--abbrev-ref', '--symbolic-full-name', '@{upstream}'], root),
   ])
   const parsed = parseStatus(status.stdout)
   const [behindRaw, aheadRaw] = counts.ok ? counts.stdout.trim().split(/\s+/).map((value) => Number(value)) : [0, 0]
-  return { isGitRepo: true, gitRoot: root, branch: branch.stdout.trim() || null, ahead: aheadRaw || 0, behind: behindRaw || 0, remoteUrl: remote.ok ? remote.stdout.trim() : null, ...parsed }
+  return { isGitRepo: true, gitRoot: root, branch: branch.stdout.trim() || null, ahead: aheadRaw || 0, behind: behindRaw || 0, remoteUrl: remote.ok ? remote.stdout.trim() : null, hasUpstream: upstream.ok && Boolean(upstream.stdout.trim()), ...parsed }
 }
 
 function safePaths(root: string, paths?: string[]): string[] {
@@ -100,7 +101,15 @@ export async function commitFiles(input: GitCommitInput): Promise<GitCommandResu
 export async function pushFiles(input: GitManagementInput): Promise<GitCommandResult> {
   const root = await findRoot(input.repoPath)
   if (!root) return { ok: false, message: '目标目录不是 Git 仓库' }
-  const result = await runGit(['push'], root)
+  let result = await runGit(['push'], root)
+  if (!result.ok) {
+    const [branch, remote] = await Promise.all([
+      runGit(['branch', '--show-current'], root),
+      runGit(['remote', 'get-url', 'origin'], root),
+    ])
+    const branchName = branch.stdout.trim()
+    if (branchName && remote.ok) result = await runGit(['push', '-u', 'origin', branchName], root)
+  }
   return { ok: result.ok, message: result.ok ? '推送成功' : result.stderr.trim() || '推送失败', output: result.stdout }
 }
 
@@ -149,6 +158,18 @@ export async function listManagedRepositories(paths: string[]): Promise<GitRepos
     candidates.push({ path: resolve(path), gitRoot: root, isGitRepo: Boolean(root), displayName: basename(root ?? path) })
   }
   return candidates
+}
+
+export async function getCommitLog(repoPath: string, limit = 30): Promise<GitCommitEntry[]> {
+  const root = await findRoot(repoPath)
+  if (!root) return []
+  const safeLimit = Math.max(1, Math.min(Math.floor(limit), 100))
+  const result = await runGit(['log', `-${safeLimit}`, '--date=relative', '--pretty=format:%H%x00%h%x00%s%x00%an%x00%ar%x00%D%x1e'], root)
+  if (!result.ok) return []
+  return result.stdout.split('\x1e').map((record) => record.trim()).filter(Boolean).map((record) => {
+    const [hash = '', shortHash = '', subject = '', author = '', relativeDate = '', refs = ''] = record.split('\x00')
+    return { hash, shortHash, subject, author, relativeDate, refs: refs.split(',').map((value) => value.trim()).filter(Boolean) }
+  })
 }
 
 export async function generateGitCommitMessage(input: GitCommitMessageInput & { channelId: string; modelId: string }): Promise<GitCommandResult> {
