@@ -57,6 +57,7 @@ import {
   agentSessionPendingFilesAtom,
   agentSessionStreamingStateAtomFamily,
   agentSessionViewStreamStateAtomFamily,
+  agentSessionMessagesStreamStateAtomFamily,
   agentLiveMessagesAtomFamily,
   agentSessionDraftAtomFamily,
   agentSessionDraftHtmlAtomFamily,
@@ -939,6 +940,7 @@ export function LeftSidebar({ width, noTransition }: LeftSidebarProps): React.Re
     // 删除/归档是会话的终态，连同草稿一起清理，无需像关闭 Tab 那样保留可恢复输入。
     agentSessionStreamingStateAtomFamily.remove(id)
     agentSessionViewStreamStateAtomFamily.remove(id)
+    agentSessionMessagesStreamStateAtomFamily.remove(id)
     agentLiveMessagesAtomFamily.remove(id)
     agentSessionDraftAtomFamily.remove(id)
     agentSessionDraftHtmlAtomFamily.remove(id)
@@ -4233,6 +4235,67 @@ const DelegatedChildSessionItem = React.memo(function DelegatedChildSessionItem(
 
 // ===== 项目分组历史 =====
 
+const PROJECT_HISTORY_ANIMATION_MS = 160
+
+/**
+ * 仅在收起动画结束后卸载会话树：避免常驻隐藏历史占用渲染与监听开销。
+ * 使用 CSS grid 的固定轨道过渡，不读取内容高度，也不在动画帧中执行 JS。
+ */
+function ProjectSessionList({
+  id,
+  collapsed,
+  children,
+}: {
+  id: string
+  collapsed: boolean
+  children: React.ReactNode
+}): React.ReactElement | null {
+  const [shouldRender, setShouldRender] = React.useState(!collapsed)
+  const [isOpen, setIsOpen] = React.useState(!collapsed)
+
+  React.useEffect(() => {
+    let frameId: number | undefined
+    let cleanupTimer: number | undefined
+
+    if (collapsed) {
+      setIsOpen(false)
+      cleanupTimer = window.setTimeout(() => setShouldRender(false), PROJECT_HISTORY_ANIMATION_MS)
+    } else {
+      setShouldRender(true)
+      // 先以 0fr 挂载，再在下一帧展开，确保首次展开能触发 CSS 过渡。
+      frameId = window.requestAnimationFrame(() => setIsOpen(true))
+    }
+
+    return () => {
+      if (frameId !== undefined) window.cancelAnimationFrame(frameId)
+      if (cleanupTimer !== undefined) window.clearTimeout(cleanupTimer)
+    }
+  }, [collapsed])
+
+  return (
+    <div
+      id={id}
+      className={cn(
+        'ml-4 mt-px grid transition-[grid-template-rows] duration-[160ms] ease-out motion-reduce:transition-none',
+        isOpen ? 'grid-rows-[1fr]' : 'grid-rows-[0fr]',
+      )}
+    >
+      <div className="min-h-0 overflow-hidden">
+        {shouldRender && (
+          <div
+            className={cn(
+              'transition-[opacity,transform] duration-[160ms] ease-out motion-reduce:transition-none',
+              isOpen ? 'translate-y-0 opacity-100' : '-translate-y-0.5 opacity-0',
+            )}
+          >
+            {children}
+          </div>
+        )}
+      </div>
+    </div>
+  )
+}
+
 interface AgentProjectGroupItemProps {
   group: AgentProjectGroup
   currentWorkspaceId: string | null
@@ -4605,8 +4668,8 @@ const AgentProjectGroupItem = React.memo(function AgentProjectGroupItem({
         )}
       </div>
 
-      <div id={`project-sessions-${group.workspace.id}`} className="ml-4 mt-px">
-        {!collapsed ? (
+      <ProjectSessionList id={`project-sessions-${group.workspace.id}`} collapsed={collapsed}>
+        {(
           treeItems.length > 0 ? (
             <div className="flex flex-col gap-0.5">
               {sessions.map((item) => {
@@ -4711,8 +4774,8 @@ const AgentProjectGroupItem = React.memo(function AgentProjectGroupItem({
               暂无会话
             </div>
           )
-        ) : null}
-      </div>
+        )}
+      </ProjectSessionList>
       {dropPosition === 'after' && (
         <div className="absolute -bottom-0.5 left-3 right-3 h-0.5 rounded-full bg-primary z-10" />
       )}
